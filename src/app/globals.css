@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #eef0f3;
+  color: #18181b;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── MapLibre: подсказка при наведении ─────────────────────────── */
+.or-tooltip .maplibregl-popup-content {
+  padding: 8px 10px;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+}
+.or-tooltip .maplibregl-popup-tip {
+  display: none;
+}
+.or-tip-title {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+  color: #18181b;
+}
+.or-tip-sub {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #52525b;
+}
+.or-tip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.08);
+  flex: none;
+}
+
+/* ── MapLibre: попап редактирования участка ────────────────────── */
+.or-popup .maplibregl-popup-content {
+  padding: 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+.or-popup .maplibregl-popup-close-button {
+  font-size: 20px;
+  width: 30px;
+  height: 30px;
+  right: 4px;
+  top: 4px;
+  border-radius: 999px;
+  color: #71717a;
+}
+.or-popup .maplibregl-popup-close-button:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+/* ── Метки А / Б ────────────────────────────────────────────────── */
+.or-pin {
+  width: 34px;
+  height: 44px;
+  cursor: grab;
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.35));
+}
+.or-pin:active {
+  cursor: grabbing;
+}
+.or-pin svg {
+  display: block;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12) !important;
+}
+
+input[type="range"].or-range {
+  accent-color: var(--or-accent, #2563eb);
+}
+
+@keyframes or-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+.or-pulse {
+  animation: or-pulse 1.4s ease-in-out infinite;
+}
