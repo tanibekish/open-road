@@ -19,10 +19,10 @@ interface SegmentPopupProps {
 }
 
 const TIER_PRESETS: Record<QualityTier, { score: number; title: string }> = {
-  EXCELLENT: { score: 95, title: "Отличная" },
-  GOOD: { score: 80, title: "Хорошая" },
-  POOR: { score: 60, title: "Плохая" },
-  CRITICAL: { score: 30, title: "Ямы" },
+  EXCELLENT: { score: 95, title: "Excellent" },
+  GOOD: { score: 80, title: "Good" },
+  POOR: { score: 60, title: "Poor" },
+  CRITICAL: { score: 30, title: "Potholes" },
 };
 
 export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopupProps) {
@@ -53,11 +53,11 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
         | { segment?: SegmentUpdateResult; message?: string }
         | null;
       if (!res.ok || !data?.segment) {
-        throw new Error(data?.message ?? "Не удалось сохранить оценку");
+        throw new Error(data?.message ?? "Failed to save rating");
       }
       onSaved(data.segment);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ошибка сети");
+      setError(err instanceof Error ? err.message : "Network error");
     } finally {
       setSaving(false);
     }
@@ -74,7 +74,7 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
           {segment.oneway && (
             <>
               <span>·</span>
-              <span>Одностор.</span>
+              <span>One-way</span>
             </>
           )}
         </div>
@@ -104,7 +104,7 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
 
       <form onSubmit={handleSubmit} className="mt-3 border-t border-zinc-100 pt-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-700">Обновить оценку</span>
+          <span className="text-xs font-semibold text-zinc-700">Update Rating</span>
           <span className="text-xs font-semibold" style={{ color: draftMeta.color }}>
             {score}% · {draftMeta.short}
           </span>
@@ -142,7 +142,7 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
           onChange={(e) => setScore(Number(e.target.value))}
           style={{ "--or-accent": draftMeta.color } as CSSProperties}
           className="or-range mt-2.5 h-1.5 w-full cursor-pointer"
-          aria-label="Оценка качества дороги"
+          aria-label="Road quality score"
         />
 
         <input
@@ -150,7 +150,7 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={200}
-          placeholder="Новый асфальт, ямы, колейность…"
+          placeholder="Fresh asphalt, potholes, rutting…"
           className="mt-2 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none"
         />
 
@@ -162,14 +162,14 @@ export default function SegmentPopup({ segment, onSaved, onClose }: SegmentPopup
             disabled={saving}
             className="flex-1 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
           >
-            {saving ? "Сохраняю…" : "Сохранить оценку"}
+            {saving ? "Saving…" : "Save Rating"}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl border border-zinc-200 px-2.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
           >
-            Закрыть
+            Close
           </button>
         </div>
       </form>

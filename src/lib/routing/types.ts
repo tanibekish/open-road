@@ -32,7 +32,7 @@ export interface RouteSegmentOut {
   qualityTier: QualityTier;
   lengthMeters: number;
   surfaceNote: string | null;
-  /** Геометрия в направлении движения */
+  /** Geometry ordered in the direction of travel */
   coordinates: LngLat[];
 }
 
@@ -47,10 +47,10 @@ export interface RouteSummary {
   distanceMeters: number;
   distanceKm: number;
   durationMin: number;
-  /** Средняя оценка, взвешенная по длине, % */
+  /** Length-weighted average score (%) */
   avgQuality: number;
   breakdown: Record<QualityTier, TierBreakdownItem>;
-  /** Пришлось задеть участки «запрещённых» для режима категорий (обычно на подъезде к А/Б) */
+  /** Had to traverse tiers disallowed by the selected mode (usually approaching Point A/B) */
   usedFallbackBadRoads: boolean;
   fallbackMeters: number;
   fallbackNote: string | null;
@@ -63,7 +63,7 @@ export interface RouteComparison {
   extraPercent: number;
   shortestAvgQuality: number;
   qualityGain: number;
-  /** POOR + CRITICAL на кратчайшем маршруте, м */
+  /** POOR + CRITICAL distance on the shortest path (m) */
   shortestBadMeters: number;
   routeBadMeters: number;
   badAvoidedMeters: number;

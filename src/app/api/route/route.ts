@@ -16,32 +16,32 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "BAD_JSON", message: "Тело запроса должно быть JSON" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_JSON", message: "Request body must be valid JSON" }, { status: 400 });
   }
 
   const { start, end, mode = "good_and_above", strict = false } = (body ?? {}) as Record<string, unknown>;
   if (!isValidLngLat(start) || !isValidLngLat(end)) {
     return NextResponse.json(
-      { error: "BAD_REQUEST", message: "Поля start и end должны быть массивами [lng, lat]" },
+      { error: "BAD_REQUEST", message: "start and end must be [lng, lat] coordinate arrays" },
       { status: 400 },
     );
   }
   if (typeof mode !== "string" || !ROUTE_MODES.includes(mode as RouteMode)) {
     return NextResponse.json(
-      { error: "BAD_REQUEST", message: `mode должен быть одним из: ${ROUTE_MODES.join(", ")}` },
+      { error: "BAD_REQUEST", message: `mode must be one of: ${ROUTE_MODES.join(", ")}` },
       { status: 400 },
     );
   }
   if (typeof strict !== "boolean") {
-    return NextResponse.json({ error: "BAD_REQUEST", message: "strict должен быть boolean" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_REQUEST", message: "strict must be a boolean" }, { status: 400 });
   }
 
   let graph;
   try {
     graph = await getRoadGraph();
   } catch (err) {
-    console.error("[route] БД недоступна:", err);
-    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "База данных недоступна" }, { status: 503 });
+    console.error("[route] Database unavailable:", err);
+    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "Database unavailable" }, { status: 503 });
   }
 
   const result = planRoute(graph, { start, end, mode: mode as RouteMode, strict });

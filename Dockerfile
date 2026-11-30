@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile для Open Road · Уральск (Next.js standalone + Prisma + Node 20 Alpine)
+# Multi-stage Dockerfile for Open Road · Uralsk (Next.js standalone + Prisma + Node 20 Alpine)
 
 FROM node:20-alpine AS deps
 WORKDIR /app
@@ -26,17 +26,17 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-# Standalone-сервер Next.js + статические ассеты
+# Standalone Next.js server + static assets
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Скрипт сидирования, package.json (для `npm run seed`), схема и миграции Prisma
+# Seed script, package.json (for `npm run seed`), Prisma schema, and migrations
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=nextjs:nodejs /app/dist/seed.cjs ./dist/seed.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/run-seed.cjs ./scripts/run-seed.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 
-# Prisma CLI + движки для `prisma migrate deploy` при старте контейнера
+# Prisma CLI + engines for `prisma migrate deploy` on container startup
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma

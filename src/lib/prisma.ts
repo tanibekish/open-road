@@ -1,8 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 
 /**
- * Единственный экземпляр PrismaClient на процесс (в dev переживает hot-reload).
- * connection_limit задаётся в DATABASE_URL — для VPS на 1–2 ГБ достаточно 5 соединений.
+ * Singleton PrismaClient per process (survives hot-reload in dev).
+ * connection_limit is configured in DATABASE_URL — 5 connections are sufficient for a 1–2 GB RAM VPS.
  */
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -12,5 +12,5 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-// Храним на globalThis и в production: route-бандлы Next.js гарантированно делят один пул соединений.
+// Store on globalThis in production too so Next.js route bundles share one connection pool.
 globalForPrisma.prisma = prisma;

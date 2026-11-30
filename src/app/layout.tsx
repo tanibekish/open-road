@@ -4,16 +4,16 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://open-road.online"),
-  title: "Open Road · Уральск — карта качества дорог",
+  title: "Open Road · Uralsk — Road Quality Map & Smooth Routing",
   description:
-    "Интерактивная карта качества дорог Уральска и бережные маршруты в объезд ям и разбитых участков. Оценивайте улицы и стройте маршрут, который сохранит подвеску.",
+    "Interactive road quality map of Uralsk and suspension-friendly routing to avoid potholes and rough roads. Rate streets and plan smoother routes.",
   applicationName: "Open Road",
   openGraph: {
-    title: "Open Road · Уральск",
-    description: "Карта качества дорог и бережная маршрутизация по Уральску",
+    title: "Open Road · Uralsk",
+    description: "Road quality map and suspension-friendly routing for Uralsk",
     url: "/",
     siteName: "Open Road",
-    locale: "ru_RU",
+    locale: "en_US",
     type: "website",
   },
 };
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="en">
       <body className="font-sans">{children}</body>
     </html>
   );

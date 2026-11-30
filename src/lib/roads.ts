@@ -34,7 +34,7 @@ export function segmentToFeature(s: SegmentRecord): RoadFeature {
   };
 }
 
-/** Сериализованный полный слой дорог кэшируется вместе с графом (пересобирается при смене отпечатка БД). */
+/** Serialized full road layer is cached alongside the graph (rebuilt when the DB fingerprint changes). */
 const fullJsonCache = new WeakMap<RoadGraph, string>();
 
 export function roadsGeoJson(graph: RoadGraph, tiers: QualityTier[] | null): string {

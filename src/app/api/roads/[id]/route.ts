@@ -22,7 +22,7 @@ const SEGMENT_SELECT = {
   updatedAt: true,
 } satisfies Prisma.RoadSegmentSelect;
 
-/** GET /api/roads/[id] — сегмент и последние оценки */
+/** GET /api/roads/[id] — segment details and recent ratings */
 export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   try {
@@ -34,17 +34,17 @@ export async function GET(_req: NextRequest, { params }: Params) {
         _count: { select: { reports: true } },
       },
     });
-    if (!segment) return NextResponse.json({ error: "NOT_FOUND", message: "Сегмент не найден" }, { status: 404 });
+    if (!segment) return NextResponse.json({ error: "NOT_FOUND", message: "Road segment not found" }, { status: 404 });
     return NextResponse.json(segment);
   } catch (err) {
-    console.error("[roads/:id] ошибка:", err);
-    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "База данных недоступна" }, { status: 503 });
+    console.error("[roads/:id] error:", err);
+    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "Database unavailable" }, { status: 503 });
   }
 }
 
 /**
  * PATCH /api/roads/[id] — { qualityScore: 0..100, surfaceNote?: string | null, comment?: string }
- * Обновляет оценку, пересчитывает qualityTier, пишет RoadReport и сбрасывает кэш графа.
+ * Updates rating, recalculates qualityTier, records a RoadReport, and invalidates the graph cache.
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const limit = rateLimit(`patch:${clientIp(req.headers)}`, 30, 10 * 60_000);
   if (!limit.ok) {
     return NextResponse.json(
-      { error: "RATE_LIMITED", message: "Слишком много оценок подряд. Попробуйте позже." },
+      { error: "RATE_LIMITED", message: "Too many ratings submitted in a row. Please try again later." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } },
     );
   }
@@ -61,18 +61,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     body = (await req.json()) as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ error: "BAD_JSON", message: "Тело запроса должно быть JSON" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_JSON", message: "Request body must be valid JSON" }, { status: 400 });
   }
 
   const { qualityScore, surfaceNote, comment } = body ?? {};
   if (typeof qualityScore !== "number" || !Number.isFinite(qualityScore) || qualityScore < 0 || qualityScore > 100) {
-    return NextResponse.json({ error: "BAD_REQUEST", message: "qualityScore должен быть числом от 0 до 100" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_REQUEST", message: "qualityScore must be a number between 0 and 100" }, { status: 400 });
   }
   if (surfaceNote !== undefined && surfaceNote !== null && (typeof surfaceNote !== "string" || surfaceNote.length > 200)) {
-    return NextResponse.json({ error: "BAD_REQUEST", message: "surfaceNote — строка до 200 символов или null" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_REQUEST", message: "surfaceNote must be a string up to 200 characters or null" }, { status: 400 });
   }
   if (comment !== undefined && comment !== null && (typeof comment !== "string" || comment.length > 500)) {
-    return NextResponse.json({ error: "BAD_REQUEST", message: "comment — строка до 500 символов" }, { status: 400 });
+    return NextResponse.json({ error: "BAD_REQUEST", message: "comment must be a string up to 500 characters" }, { status: 400 });
   }
 
   const score = clampScore(qualityScore);
@@ -93,9 +93,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ segment });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && (err.code === "P2025" || err.code === "P2003")) {
-      return NextResponse.json({ error: "NOT_FOUND", message: "Сегмент не найден" }, { status: 404 });
+      return NextResponse.json({ error: "NOT_FOUND", message: "Road segment not found" }, { status: 404 });
     }
-    console.error("[roads/:id] ошибка обновления:", err);
-    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "Не удалось сохранить оценку" }, { status: 503 });
+    console.error("[roads/:id] update error:", err);
+    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "Failed to save rating" }, { status: 503 });
   }
 }

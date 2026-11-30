@@ -1,6 +1,6 @@
-// Open Road · Уральск — схема графа дорог и пользовательских оценок.
-// Только стандартные типы PostgreSQL (TEXT, INTEGER, DOUBLE PRECISION, BOOLEAN, JSONB, TIMESTAMP),
-// без PostGIS и сторонних расширений — дамп восстанавливается в чистом postgres:16-alpine.
+// Open Road · Uralsk — road graph and crowd-sourced quality ratings schema.
+// Uses only standard PostgreSQL types (TEXT, INTEGER, DOUBLE PRECISION, BOOLEAN, JSONB, TIMESTAMP)
+// with no PostGIS or third-party extensions — dumps restore cleanly into postgres:16-alpine.
 
 generator client {
   provider      = "prisma-client-js"
@@ -13,13 +13,13 @@ datasource db {
 }
 
 enum QualityTier {
-  EXCELLENT // 90–100 — зелёный  #16a34a
-  GOOD // 70–89  — жёлтый   #eab308
-  POOR // 50–69  — красный  #dc2626
-  CRITICAL // 0–49   — чёрный   #27272a
+  EXCELLENT // 90–100 — green  #16a34a
+  GOOD // 70–89  — yellow #eab308
+  POOR // 50–69  — red    #dc2626
+  CRITICAL // 0–49   — black  #27272a
 }
 
-/// Узел графа (перекрёсток или конец участка). id = ID узла OpenStreetMap.
+/// Graph node (intersection or segment endpoint). id = OpenStreetMap node ID.
 model RoadNode {
   id  String @id
   lat Float
@@ -29,7 +29,7 @@ model RoadNode {
   incoming RoadSegment[] @relation("SegmentEnd")
 }
 
-/// Ребро графа: участок OSM way между двумя перекрёстками.
+/// Graph edge: an OSM way segment between two intersections.
 model RoadSegment {
   id           String      @id
   osmWayId     String
@@ -39,7 +39,7 @@ model RoadSegment {
   endNodeId    String
   oneway       Boolean     @default(false)
   lengthMeters Float
-  /// Геометрия OSM: [[lng, lat], ...] в направлении startNode → endNode
+  /// OSM geometry: [[lng, lat], ...] in startNode → endNode direction
   coordinates  Json
   qualityScore Int
   qualityTier  QualityTier
@@ -57,7 +57,7 @@ model RoadSegment {
   @@index([updatedAt])
 }
 
-/// Пользовательская оценка участка (история изменений).
+/// User-submitted segment quality rating (change history).
 model RoadReport {
   id        String   @id @default(cuid())
   segmentId String

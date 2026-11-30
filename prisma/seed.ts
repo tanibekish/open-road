@@ -1,12 +1,12 @@
 /**
- * Open Road · Уральск — идемпотентный импорт реальных дорог из OpenStreetMap.
+ * Open Road · Uralsk — idempotent import of real road data from OpenStreetMap.
  *
- *   npm run seed               — импорт (пропускается, если в RoadSegment уже есть данные)
- *   npm run seed -- --force    — полная переинициализация графа (удаляет и оценки!)
- *   npm run seed -- --offline  — без Overpass, только из локального снимка prisma/data/uralsk-roads.json
- *   npm run osm:snapshot       — скачать свежие данные Overpass и обновить локальный снимок (без БД)
+ *   npm run seed               — import (skipped if RoadSegment already has data)
+ *   npm run seed -- --force    — full graph re-initialization (deletes user ratings too!)
+ *   npm run seed -- --offline  — skip Overpass and load local snapshot prisma/data/uralsk-roads.json
+ *   npm run osm:snapshot       — fetch fresh Overpass data and update the local snapshot (no DB)
  *
- * Данные © участники OpenStreetMap, лицензия ODbL.
+ * Data © OpenStreetMap contributors, ODbL 1.0.
  */
 import { PrismaClient } from "@prisma/client";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,9 +14,9 @@ import path from "node:path";
 import { haversineMeters, round6, type LngLat } from "../src/lib/geo";
 import { scoreToTier, type QualityTier } from "../src/lib/quality";
 
-// ─── Конфигурация ────────────────────────────────────────────────────────────
+// ─── Configuration ───────────────────────────────────────────────────────────
 
-/** Bounding box Уральска: юг, запад, север, восток */
+/** Uralsk bounding box: south, west, north, east */
 const BBOX = { south: 51.175, west: 51.295, north: 51.275, east: 51.455 } as const;
 const HIGHWAY_REGEX = "^(trunk|primary|secondary|tertiary|unclassified)(_link)?$";
 const OVERPASS_MIRRORS = [
@@ -27,7 +27,7 @@ const OVERPASS_MIRRORS = [
 const OVERPASS_TIMEOUT_MS = Number(process.env.OVERPASS_TIMEOUT_MS ?? 120_000);
 const USER_AGENT = "OpenRoad/1.0 (+https://open-road.online; road quality map of Uralsk)";
 const FALLBACK_FILE = path.resolve(process.cwd(), process.env.OSM_FALLBACK_FILE ?? "prisma/data/uralsk-roads.json");
-const SEED_LOCK_KEY = 7_420_051; // произвольный ключ pg_advisory_xact_lock (стандартная функция PostgreSQL)
+const SEED_LOCK_KEY = 7_420_051; // arbitrary pg_advisory_xact_lock key (standard PostgreSQL function)
 const CHUNK = 1000;
 
 const args = new Set(process.argv.slice(2));
@@ -35,18 +35,18 @@ const FORCE = args.has("--force");
 const OFFLINE = args.has("--offline");
 const SNAPSHOT = args.has("--snapshot");
 
-// ─── Типы ────────────────────────────────────────────────────────────────────
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 interface OsmWay {
   id: string;
   highway: string;
   name: string | null;
-  /** 1 — в направлении узлов, -1 — против, 0 — двустороннее */
+  /** 1 — node order, -1 — reverse, 0 — bidirectional */
   oneway: -1 | 0 | 1;
   nodes: string[];
 }
 export interface OsmData {
-  /** id узла → [lat, lng] */
+  /** node id → [lat, lng] */
   nodes: Map<string, [number, number]>;
   ways: OsmWay[];
   source: string;
@@ -59,7 +59,7 @@ interface OverpassElement {
   nodes?: number[];
   tags?: Record<string, string>;
 }
-/** Компактный формат локального снимка (коммитится в репозиторий) */
+/** Compact local snapshot format (committed to the repository) */
 interface SnapshotFile {
   version: 1;
   source: string;
@@ -84,7 +84,7 @@ export interface SegmentRow {
   surfaceNote: string | null;
 }
 
-// ─── Загрузка данных OSM ─────────────────────────────────────────────────────
+// ─── Load OSM Data ───────────────────────────────────────────────────────────
 
 function buildOverpassQuery(): string {
   const { south, west, north, east } = BBOX;
@@ -103,7 +103,7 @@ async function fetchOverpass(): Promise<OsmData> {
     const timer = setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
     const started = Date.now();
     try {
-      console.log(`→ Overpass: ${url} (таймаут ${Math.round(OVERPASS_TIMEOUT_MS / 1000)} с)…`);
+      console.log(`→ Overpass: ${url} (timeout ${Math.round(OVERPASS_TIMEOUT_MS / 1000)}s)…`);
       const res = await fetch(url, {
         method: "POST",
         headers: {
@@ -117,20 +117,20 @@ async function fetchOverpass(): Promise<OsmData> {
       if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
       const json = (await res.json()) as { elements?: OverpassElement[]; remark?: string };
       if (!Array.isArray(json.elements) || json.elements.length === 0) {
-        throw new Error(`пустой ответ${json.remark ? `: ${json.remark}` : ""}`);
+        throw new Error(`empty response${json.remark ? `: ${json.remark}` : ""}`);
       }
       const data = parseOverpass(json.elements, url);
-      console.log(`  ✓ ${data.ways.length} линий, ${data.nodes.size} узлов за ${((Date.now() - started) / 1000).toFixed(1)} с`);
+      console.log(`  ✓ ${data.ways.length} ways, ${data.nodes.size} nodes in ${((Date.now() - started) / 1000).toFixed(1)}s`);
       return data;
     } catch (err) {
-      const reason = controller.signal.aborted ? "таймаут" : err instanceof Error ? err.message : String(err);
+      const reason = controller.signal.aborted ? "timeout" : err instanceof Error ? err.message : String(err);
       console.warn(`  ✗ ${url}: ${reason}`);
       errors.push(`${url}: ${reason}`);
     } finally {
       clearTimeout(timer);
     }
   }
-  throw new Error(`Все зеркала Overpass недоступны:\n  - ${errors.join("\n  - ")}`);
+  throw new Error(`All Overpass mirrors are unavailable:\n  - ${errors.join("\n  - ")}`);
 }
 
 function parseOneway(tags: Record<string, string>): -1 | 0 | 1 {
@@ -153,7 +153,7 @@ function parseOverpass(elements: OverpassElement[], source: string): OsmData {
   for (const el of elements) {
     if (el.type !== "way" || !el.nodes || !el.tags?.highway) continue;
     const tags = el.tags;
-    const name = tags["name:ru"] || tags.name || (tags.ref ? `Трасса ${tags.ref}` : null);
+    const name = tags["name:ru"] || tags.name || (tags.ref ? `Route ${tags.ref}` : null);
     ways.push({
       id: String(el.id),
       highway: tags.highway,
@@ -168,11 +168,11 @@ function parseOverpass(elements: OverpassElement[], source: string): OsmData {
 export function readSnapshot(file: string): OsmData {
   const raw = JSON.parse(readFileSync(file, "utf8")) as SnapshotFile;
   if (raw.version !== 1 || !raw.nodes || !Array.isArray(raw.ways)) {
-    throw new Error(`Неверный формат снимка ${file}`);
+    throw new Error(`Invalid snapshot format: ${file}`);
   }
   const nodes = new Map<string, [number, number]>(Object.entries(raw.nodes));
   const ways: OsmWay[] = raw.ways.map(([id, highway, name, oneway, wayNodes]) => ({ id, highway, name, oneway, nodes: wayNodes }));
-  return { nodes, ways, source: `локальный снимок ${path.basename(file)} от ${raw.generatedAt}` };
+  return { nodes, ways, source: `local snapshot ${path.basename(file)} from ${raw.generatedAt}` };
 }
 
 function writeSnapshot(data: OsmData, file: string): void {
@@ -194,19 +194,19 @@ function writeSnapshot(data: OsmData, file: string): void {
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(snapshot));
-  console.log(`✓ Снимок сохранён: ${file} (${data.ways.length} линий, ${Object.keys(nodes).length} узлов)`);
+  console.log(`✓ Snapshot saved: ${file} (${data.ways.length} ways, ${Object.keys(nodes).length} nodes)`);
 }
 
-// ─── Детерминированное «демо»-распределение качества ─────────────────────────
+// ─── Deterministic Demo Quality Distribution ─────────────────────────────────
 
-/** FNV-1a 32 бит → число [0, 1). Одинаковый osmWayId всегда даёт одинаковую оценку. */
+/** 32-bit FNV-1a → [0, 1). Same osmWayId always produces the same baseline score. */
 function hashUnit(input: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
     h ^= input.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
-  // финальное перемешивание (murmur3 fmix32) для равномерности
+  // final mix (murmur3 fmix32) for uniformity
   h ^= h >>> 16;
   h = Math.imul(h, 0x85ebca6b);
   h ^= h >>> 13;
@@ -254,10 +254,10 @@ function qualityBands(highway: string, name: string | null): Band[] {
 }
 
 const SURFACE_NOTES: Record<QualityTier, string[]> = {
-  EXCELLENT: ["Новый асфальт", "Ровное покрытие", "Свежая разметка", "После капремонта"],
-  GOOD: ["Мелкие трещины", "Местами заплатки", "Небольшая колейность", "Просевшие люки"],
-  POOR: ["Колейность", "Ямы у перекрёстка", "Много заплаток", "Разбитые края проезжей части"],
-  CRITICAL: ["Глубокие ямы", "Грунтовка", "Разрушенный асфальт", "Выбоины и лужи после дождя"],
+  EXCELLENT: ["Fresh asphalt", "Smooth surface", "Fresh lane markings", "Recently resurfaced"],
+  GOOD: ["Minor cracks", "Occasional patches", "Light rutting", "Sunken manholes"],
+  POOR: ["Heavy rutting", "Potholes near intersection", "Heavily patched", "Broken road edges"],
+  CRITICAL: ["Deep potholes", "Unpaved / dirt road", "Severely broken asphalt", "Potholes and standing water after rain"],
 };
 
 function assignQuality(way: OsmWay, segmentId: string) {
@@ -273,7 +273,7 @@ function assignQuality(way: OsmWay, segmentId: string) {
     }
   }
   const wayScore = band.min + Math.floor(hashUnit(`${way.id}:score`) * (band.max - band.min + 1));
-  const jitter = Math.round((hashUnit(`${segmentId}:jitter`) - 0.5) * 4); // ±2 между перекрёстками
+  const jitter = Math.round((hashUnit(`${segmentId}:jitter`) - 0.5) * 4); // ±2 between intersections
   const qualityScore = Math.max(band.min, Math.min(band.max, wayScore + jitter));
   const qualityTier = scoreToTier(qualityScore);
   const notes = SURFACE_NOTES[qualityTier];
@@ -282,10 +282,10 @@ function assignQuality(way: OsmWay, segmentId: string) {
   return { qualityScore, qualityTier, surfaceNote };
 }
 
-// ─── Разбиение OSM way на рёбра графа между перекрёстками ────────────────────
+// ─── Split OSM ways into graph edges between intersections ───────────────────
 
 export function buildGraph(data: OsmData) {
-  // Сколько раз узел встречается во всех линиях (повтор внутри одной линии — тоже перекрёсток)
+  // Count how many times each node appears across all ways (a repeat inside one way is also an intersection)
   const useCount = new Map<string, number>();
   const ways = data.ways
     .map((w) => ({ ...w, nodes: w.nodes.filter((n) => data.nodes.has(n)) }))
@@ -302,7 +302,7 @@ export function buildGraph(data: OsmData) {
   };
 
   for (const way of ways) {
-    // oneway=-1: разворачиваем, чтобы startNode → endNode всегда совпадало с направлением движения
+    // oneway=-1: reverse node list so startNode → endNode always matches traffic direction
     const nodeIds = way.oneway === -1 ? [...way.nodes].reverse() : way.nodes;
     const highwayType = way.highway.replace(/_link$/, "");
     let startIdx = 0;
@@ -336,7 +336,7 @@ export function buildGraph(data: OsmData) {
       segments.push({
         id,
         osmWayId: way.id,
-        name: way.name ?? "Безымянный участок",
+        name: way.name ?? "Unnamed segment",
         highwayType,
         startNodeId,
         endNodeId,
@@ -350,7 +350,7 @@ export function buildGraph(data: OsmData) {
   return { segments, nodes: [...graphNodes.values()] };
 }
 
-// ─── Запись в PostgreSQL ─────────────────────────────────────────────────────
+// ─── Write to PostgreSQL ─────────────────────────────────────────────────────
 
 async function loadOsmData(): Promise<OsmData> {
   if (!OFFLINE) {
@@ -358,24 +358,24 @@ async function loadOsmData(): Promise<OsmData> {
       return await fetchOverpass();
     } catch (err) {
       console.warn(`\n⚠ ${err instanceof Error ? err.message : err}`);
-      console.warn("  Переключаюсь на встроенный локальный снимок дорог Уральска…");
+      console.warn("  Falling back to the bundled local Uralsk road snapshot…");
     }
   }
   if (!existsSync(FALLBACK_FILE)) {
     throw new Error(
-      `Overpass API недоступен, а локальный снимок не найден (${FALLBACK_FILE}).\n` +
-        "  Проверьте доступ в интернет и повторите запуск:\n" +
-        "    docker compose exec app npm run seed      (в Docker)\n" +
-        "    npm run seed                              (локально)",
+      `Overpass API is unavailable and local snapshot was not found (${FALLBACK_FILE}).\n` +
+        "  Check your internet connection and retry:\n" +
+        "    docker compose exec app npm run seed      (in Docker)\n" +
+        "    npm run seed                              (local)",
     );
   }
   const data = readSnapshot(FALLBACK_FILE);
-  console.log(`✓ Загружен ${data.source}: ${data.ways.length} линий, ${data.nodes.size} узлов`);
+  console.log(`✓ Loaded ${data.source}: ${data.ways.length} ways, ${data.nodes.size} nodes`);
   return data;
 }
 
 async function main() {
-  console.log("Open Road · импорт дорог Уральска из OpenStreetMap");
+  console.log("Open Road · importing Uralsk roads from OpenStreetMap");
   console.log(`  bbox: ${BBOX.south}, ${BBOX.west}, ${BBOX.north}, ${BBOX.east}`);
 
   if (SNAPSHOT) {
@@ -387,32 +387,32 @@ async function main() {
   try {
     const existing = await prisma.roadSegment.count();
     if (existing > 0 && !FORCE) {
-      console.log(`✓ В базе уже ${existing} сегментов — импорт пропущен (идемпотентный режим).`);
-      console.log("  Для полной переинициализации: npm run seed -- --force (удалит и пользовательские оценки)");
+      console.log(`✓ Database already contains ${existing} segments — skipping import (idempotent mode).`);
+      console.log("  To force re-initialization: npm run seed -- --force (deletes user ratings too)");
       return;
     }
 
     const data = await loadOsmData();
     const { segments, nodes } = buildGraph(data);
-    if (segments.length === 0) throw new Error("После разбиения не осталось ни одного сегмента — проверьте исходные данные.");
+    if (segments.length === 0) throw new Error("No segments remained after splitting — check the source data.");
 
     const tierStats = segments.reduce<Record<string, number>>((acc, s) => {
       acc[s.qualityTier] = (acc[s.qualityTier] ?? 0) + 1;
       return acc;
     }, {});
-    console.log(`→ Граф: ${nodes.length} узлов-перекрёстков, ${segments.length} сегментов`);
-    console.log(`  Распределение: ${Object.entries(tierStats).map(([t, n]) => `${t}=${n}`).join(", ")}`);
+    console.log(`→ Graph: ${nodes.length} intersection nodes, ${segments.length} segments`);
+    console.log(`  Distribution: ${Object.entries(tierStats).map(([t, n]) => `${t}=${n}`).join(", ")}`);
 
     await prisma.$transaction(
       async (tx) => {
-        // Защита от параллельного запуска двух seed-процессов
+        // Guard against two seed processes running concurrently
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SEED_LOCK_KEY})`;
         if (FORCE) {
           await tx.roadReport.deleteMany();
           await tx.roadSegment.deleteMany();
           await tx.roadNode.deleteMany();
         } else if ((await tx.roadSegment.count()) > 0) {
-          console.log("✓ Данные уже загружены параллельным процессом — пропускаю.");
+          console.log("✓ Data already seeded by a parallel process — skipping.");
           return;
         }
         for (let i = 0; i < nodes.length; i += CHUNK) {
@@ -426,16 +426,16 @@ async function main() {
     );
 
     const total = await prisma.roadSegment.count();
-    console.log(`✓ Готово: в базе ${total} сегментов. Источник: ${data.source}`);
+    console.log(`✓ Done: ${total} segments in database. Source: ${data.source}`);
   } finally {
     await prisma.$disconnect();
   }
 }
 
-// Запуск только как скрипт (tsx / собранный dist/seed.cjs); при импорте модуля — без побочных эффектов.
+// Execute only when run as a script (tsx / bundled dist/seed.cjs); importing as a module has no side effects.
 if (require.main === module) {
   main().catch((err) => {
-    console.error(`\n✗ Ошибка сидирования: ${err instanceof Error ? err.message : err}`);
+    console.error(`\n✗ Seeding error: ${err instanceof Error ? err.message : err}`);
     process.exitCode = 1;
   });
 }

@@ -4,10 +4,10 @@ import type { LngLat } from "../geo";
 import { buildRoadGraph, type RoadGraph } from "./graph";
 
 /**
- * Кэш графа в памяти процесса.
- * - Явно сбрасывается после PATCH /api/roads/[id].
- * - Дополнительно проверяется «отпечаток» таблицы (count + max(updatedAt)) — дешёвый агрегат по индексу,
- *   поэтому граф пересоберётся и после `npm run seed`, выполненного отдельным процессом.
+ * In-memory graph cache.
+ * - Explicitly invalidated after PATCH /api/roads/[id].
+ * - Also verified via a table fingerprint (count + max(updatedAt)) — a cheap index aggregate,
+ *   so the graph automatically rebuilds after `npm run seed` runs in a separate process.
  */
 interface GraphCacheState {
   graph?: RoadGraph;
@@ -49,7 +49,7 @@ async function loadGraph(fingerprint: string): Promise<RoadGraph> {
     segments.map((s) => ({ ...s, coordinates: toCoordinates(s.coordinates) })),
     fingerprint,
   );
-  console.log(`[graph] собран: ${graph.nodeIds.length} узлов, ${graph.segments.length} сегментов за ${Date.now() - started} мс`);
+  console.log(`[graph] built: ${graph.nodeIds.length} nodes, ${graph.segments.length} segments in ${Date.now() - started} ms`);
   return graph;
 }
 
@@ -79,7 +79,7 @@ export async function getRoadGraph(): Promise<RoadGraph> {
   return promise;
 }
 
-/** Сброс кэша после изменения оценок дорог */
+/** Invalidate cache after road ratings change */
 export function invalidateRoadGraph(): void {
   state.generation++;
   state.graph = undefined;

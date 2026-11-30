@@ -6,7 +6,7 @@ import { getRoadGraph } from "@/lib/routing/graph-cache";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/roads?tiers=EXCELLENT,GOOD,POOR,CRITICAL — GeoJSON FeatureCollection сегментов */
+/** GET /api/roads?tiers=EXCELLENT,GOOD,POOR,CRITICAL — GeoJSON FeatureCollection of road segments */
 export async function GET(req: NextRequest) {
   const tiers = parseTiers(req.nextUrl.searchParams.get("tiers"));
   try {
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("[roads] ошибка:", err);
-    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "База данных недоступна" }, { status: 503 });
+    console.error("[roads] error:", err);
+    return NextResponse.json({ error: "DB_UNAVAILABLE", message: "Database unavailable" }, { status: 503 });
   }
 }

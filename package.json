@@ -2,7 +2,8 @@
   "name": "open-road",
   "version": "1.0.0",
   "private": true,
-  "description": "Open Road · Уральск — карта качества дорог и бережная маршрутизация",
+  "license": "MIT",
+  "description": "Open Road · Uralsk — interactive road quality map and suspension-friendly routing engine",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",

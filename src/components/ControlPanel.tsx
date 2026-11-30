@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDistance, formatDuration, formatKm, pluralRu } from "@/lib/format";
+import { formatDistance, formatDuration, formatKm, pluralEn } from "@/lib/format";
 import type { LngLat } from "@/lib/geo";
 import { ROUTE_PRESETS, type RoutePreset } from "@/lib/presets";
 import { QUALITY_TIERS, scoreToTier, TIER_META, type QualityTier } from "@/lib/quality";
@@ -42,9 +42,9 @@ interface ControlPanelProps {
 }
 
 const MODE_OPTIONS: { id: RouteMode; title: string; subtitle: string }[] = [
-  { id: "good_and_above", title: "Бережный (Зелёные + Жёлтые)", subtitle: "Объезжает ямы и плохие участки" },
-  { id: "green_only", title: "Только идеальные (Зелёные)", subtitle: "Максимум комфорта для подвески" },
-  { id: "shortest", title: "Кратчайший (Любые дороги)", subtitle: "Минимальная дистанция без учёта ям" },
+  { id: "good_and_above", title: "Smooth Route (Green + Yellow)", subtitle: "Avoids potholes and rough segments" },
+  { id: "green_only", title: "Ideal Roads Only (Green)", subtitle: "Maximum suspension comfort" },
+  { id: "shortest", title: "Shortest Path", subtitle: "Minimum distance regardless of road quality" },
 ];
 
 function formatPointCoords(p: LngLat): string {
@@ -79,12 +79,12 @@ export default function ControlPanel({
 
   const statusText =
     picking === "A"
-      ? "Кликните на карту для точки А"
+      ? "Click on the map to set Point A"
       : picking === "B"
-        ? "Кликните на карту для точки Б"
+        ? "Click on the map to set Point B"
         : pointA && pointB
-          ? "Кликните по улице для оценки или перетащите маркеры А/Б"
-          : "Выберите точки на карте или готовый маршрут";
+          ? "Click a street to rate it or drag A/B markers"
+          : "Pick points on the map or choose a preset route";
 
   const summary = routeData?.summary;
   const comparison = routeData?.comparison;
@@ -96,7 +96,7 @@ export default function ControlPanel({
         mobileExpanded ? "max-h-[76dvh]" : "max-h-[60px]"
       }`}
     >
-      {/* Мобильная шапка-шторка */}
+      {/* Mobile collapsible header */}
       <button
         type="button"
         onClick={() => setMobileExpanded((v) => !v)}
@@ -106,29 +106,29 @@ export default function ControlPanel({
         <div className="flex items-center gap-2.5 min-w-0">
           <RoadLogo />
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold text-zinc-900">Open Road · Уральск</div>
+            <div className="truncate text-sm font-bold text-zinc-900">Open Road · Uralsk</div>
             <div className="truncate text-[11px] text-zinc-500">
               {summary
-                ? `${formatKm(summary.distanceKm)} км · ${formatDuration(summary.durationMin)} · качество ${summary.avgQuality}%`
+                ? `${formatKm(summary.distanceKm)} km · ${formatDuration(summary.durationMin)} · quality ${summary.avgQuality}%`
                 : statusText}
             </div>
           </div>
         </div>
         <span className="ml-2 shrink-0 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
-          {mobileExpanded ? "Свернуть" : "Открыть"}
+          {mobileExpanded ? "Collapse" : "Expand"}
         </span>
       </button>
 
-      {/* Десктопная шапка */}
+      {/* Desktop header */}
       <div className="hidden items-center gap-3 border-b border-zinc-100 px-4 py-3.5 md:flex">
         <RoadLogo />
         <div className="min-w-0">
-          <h1 className="text-[15px] font-bold leading-tight text-zinc-900">Open Road · Уральск</h1>
-          <p className="mt-0.5 text-xs text-zinc-500">Карта качества дорог и бережная маршрутизация</p>
+          <h1 className="text-[15px] font-bold leading-tight text-zinc-900">Open Road · Uralsk</h1>
+          <p className="mt-0.5 text-xs text-zinc-500">Road quality map & suspension-friendly routing</p>
         </div>
       </div>
 
-      {/* Прокручиваемое содержимое */}
+      {/* Scrollable panel body */}
       <div className={`flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-1 md:pt-3.5 ${mobileExpanded ? "block" : "hidden md:block"}`}>
         {roadsError && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -138,22 +138,22 @@ export default function ControlPanel({
 
         {!roadsLoading && !roadsError && totalSegments === 0 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <div className="font-semibold">База дорог пока пуста</div>
-            <p className="mt-1 text-amber-800">Загрузите улицы Уральска из OpenStreetMap:</p>
+            <div className="font-semibold">Road database is empty</div>
+            <p className="mt-1 text-amber-800">Seed Uralsk streets from OpenStreetMap:</p>
             <code className="mt-1.5 block rounded bg-amber-100 px-2 py-1 font-mono text-[11px] text-amber-950">
               docker compose exec app npm run seed
             </code>
           </div>
         )}
 
-        {/* Слои качества */}
+        {/* Road quality layers */}
         <section>
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Качество дорог</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Road Quality</h2>
             <span className="text-[11px] text-zinc-400">
               {roadsLoading
-                ? "Загрузка…"
-                : `${totalSegments} ${pluralRu(totalSegments, "участок", "участка", "участков")}`}
+                ? "Loading…"
+                : `${totalSegments} ${pluralEn(totalSegments, "segment")}`}
             </span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -190,17 +190,17 @@ export default function ControlPanel({
           </div>
         </section>
 
-        {/* Конструктор маршрута */}
+        {/* Route builder */}
         <section className="space-y-2.5 border-t border-zinc-100 pt-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Маршрут</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Route</h2>
             {(pointA || pointB) && (
               <button
                 type="button"
                 onClick={onClearRoute}
                 className="text-xs font-medium text-zinc-500 hover:text-zinc-900"
               >
-                Сбросить
+                Reset
               </button>
             )}
           </div>
@@ -221,10 +221,10 @@ export default function ControlPanel({
                 }`}
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
-                  А
+                  A
                 </span>
                 <span className="truncate font-medium text-zinc-700">
-                  {pointA ? formatPointCoords(pointA) : "Указать точку А на карте"}
+                  {pointA ? formatPointCoords(pointA) : "Set Point A on the map"}
                 </span>
               </button>
 
@@ -238,10 +238,10 @@ export default function ControlPanel({
                 }`}
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[11px] font-bold text-white">
-                  Б
+                  B
                 </span>
                 <span className="truncate font-medium text-zinc-700">
-                  {pointB ? formatPointCoords(pointB) : "Указать точку Б на карте"}
+                  {pointB ? formatPointCoords(pointB) : "Set Point B on the map"}
                 </span>
               </button>
             </div>
@@ -250,7 +250,7 @@ export default function ControlPanel({
               <button
                 type="button"
                 onClick={onSwapPoints}
-                title="Поменять А и Б местами"
+                title="Swap points A and B"
                 className="flex h-10 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-sm text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
               >
                 ⇅
@@ -258,9 +258,9 @@ export default function ControlPanel({
             )}
           </div>
 
-          {/* Быстрые пресеты */}
+          {/* Quick presets */}
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-zinc-500">Быстрые маршруты по Уральску</div>
+            <div className="mb-1.5 text-[11px] font-medium text-zinc-500">Quick Uralsk Routes</div>
             <div className="flex flex-wrap gap-1.5">
               {ROUTE_PRESETS.map((preset) => {
                 const active = activePresetId === preset.id;
@@ -282,9 +282,9 @@ export default function ControlPanel({
             </div>
           </div>
 
-          {/* Режим маршрута */}
+          {/* Routing mode */}
           <div className="space-y-1.5 pt-1">
-            <div className="text-[11px] font-medium text-zinc-500">Режим построения</div>
+            <div className="text-[11px] font-medium text-zinc-500">Routing Mode</div>
             {MODE_OPTIONS.map((opt) => {
               const selected = mode === opt.id;
               return (
@@ -321,19 +321,19 @@ export default function ControlPanel({
                   onChange={(e) => onStrictChange(e.target.checked)}
                   className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900"
                 />
-                <span>Строгий режим (без плохих дорог)</span>
+                <span>Strict mode (avoid poor roads completely)</span>
               </label>
             )}
           </div>
         </section>
 
-        {/* Результат маршрута */}
+        {/* Route summary */}
         {(routeLoading || routeError || summary) && (
           <section className="border-t border-zinc-100 pt-3">
             {routeLoading && (
               <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-xs font-medium text-zinc-600">
                 <span className="or-pulse h-2 w-2 rounded-full bg-emerald-600" />
-                Строим маршрут с учётом покрытия…
+                Calculating suspension-friendly route…
               </div>
             )}
 
@@ -347,7 +347,7 @@ export default function ControlPanel({
                     onClick={onRelaxStrict}
                     className="mt-2 rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                   >
-                    Попробовать мягкий объезд
+                    Try flexible detour
                   </button>
                 )}
               </div>
@@ -358,24 +358,23 @@ export default function ControlPanel({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-base font-bold text-zinc-900">
-                      {formatKm(summary.distanceKm)} км{" "}
+                      {formatKm(summary.distanceKm)} km{" "}
                       <span className="text-xs font-medium text-zinc-500">· ~{formatDuration(summary.durationMin)}</span>
                     </div>
                     <div className="text-[11px] text-zinc-500">
-                      {summary.segmentsCount}{" "}
-                      {pluralRu(summary.segmentsCount, "участок", "участка", "участков")}
+                      {summary.segmentsCount} {pluralEn(summary.segmentsCount, "segment")}
                     </div>
                   </div>
                   <div
                     className="rounded-xl px-2.5 py-1 text-right text-white"
                     style={{ backgroundColor: TIER_META[qualityBadgeTier].color }}
                   >
-                    <div className="text-[10px] opacity-90">Качество</div>
+                    <div className="text-[10px] opacity-90">Quality</div>
                     <div className="text-sm font-bold leading-tight">{summary.avgQuality}%</div>
                   </div>
                 </div>
 
-                {/* Полоса распределения покрытия */}
+                {/* Road surface breakdown bar */}
                 <div>
                   <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-200">
                     {QUALITY_TIERS.map((tier) => {
@@ -419,15 +418,15 @@ export default function ControlPanel({
                   <div className="rounded-lg border border-zinc-200/80 bg-white px-2.5 py-2 text-xs text-zinc-700">
                     {comparison.sameAsShortest ? (
                       <span className="text-emerald-700 font-medium">
-                        Совпадает с кратчайшим маршрутом — покрытие на прямом пути уже хорошее.
+                        Matches the shortest path — road conditions are already good.
                       </span>
                     ) : (
                       <span>
-                        {comparison.extraKm > 0 ? `+${formatKm(comparison.extraKm)} км` : "Без удлинения"}
+                        {comparison.extraKm > 0 ? `+${formatKm(comparison.extraKm)} km` : "No extra distance"}
                         {comparison.badAvoidedMeters > 0
-                          ? `, зато объехали ${formatDistance(comparison.badAvoidedMeters)} плохих дорог`
+                          ? `, avoided ${formatDistance(comparison.badAvoidedMeters)} of poor roads`
                           : ""}
-                        {comparison.qualityGain > 0 ? ` — качество +${comparison.qualityGain}%` : ""}
+                        {comparison.qualityGain > 0 ? ` — quality +${comparison.qualityGain}%` : ""}
                       </span>
                     )}
                   </div>

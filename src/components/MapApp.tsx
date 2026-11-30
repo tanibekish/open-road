@@ -36,7 +36,7 @@ function escapeHtml(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function createPinElement(label: "А" | "Б", fill: string): HTMLDivElement {
+function createPinElement(label: "A" | "B", fill: string): HTMLDivElement {
   const el = document.createElement("div");
   el.className = "or-pin";
   el.innerHTML = `<svg width="34" height="44" viewBox="0 0 34 44" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -120,7 +120,7 @@ export default function MapApp() {
     pointBRef.current = pointB;
   }, [pointB]);
 
-  // Загрузка дорожного графа
+  // Load road graph
   useEffect(() => {
     const controller = new AbortController();
     setRoadsLoading(true);
@@ -129,7 +129,7 @@ export default function MapApp() {
       .then(async (res) => {
         if (!res.ok) {
           const err = (await res.json().catch(() => null)) as { message?: string } | null;
-          throw new Error(err?.message ?? "Не удалось загрузить дороги");
+          throw new Error(err?.message ?? "Failed to load road network");
         }
         return (await res.json()) as RoadFeatureCollection;
       })
@@ -143,7 +143,7 @@ export default function MapApp() {
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setRoadsError(err instanceof Error ? err.message : "Ошибка загрузки карты дорог");
+        setRoadsError(err instanceof Error ? err.message : "Error loading road map");
       })
       .finally(() => {
         if (!controller.signal.aborted) setRoadsLoading(false);
@@ -151,7 +151,7 @@ export default function MapApp() {
     return () => controller.abort();
   }, []);
 
-  // Статистика по категориям для легенды
+  // Tier counts for the legend
   const { tierCounts, totalSegments } = useMemo(() => {
     const counts: Record<QualityTier, number> = { EXCELLENT: 0, GOOD: 0, POOR: 0, CRITICAL: 0 };
     const features = roadsData?.features ?? [];
@@ -161,7 +161,7 @@ export default function MapApp() {
     return { tierCounts: counts, totalSegments: features.length };
   }, [roadsData]);
 
-  // Инициализация MapLibre
+  // Initialize MapLibre
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -292,7 +292,7 @@ export default function MapApp() {
         },
       });
 
-      // Наведение на участок дороги
+      // Hover over a road segment
       map.on("mousemove", "roads-hit", (e) => {
         if (pickingRef.current) {
           map.getCanvas().style.cursor = "crosshair";
@@ -320,7 +320,7 @@ export default function MapApp() {
         hoverPopup.remove();
       });
 
-      // Клик по карте: выбор А/Б или открытие попапа оценки улицы
+      // Map click: pick A/B or open the street rating popup
       map.on("click", (e) => {
         const modePick = pickingRef.current;
         if (modePick === "A") {
@@ -362,7 +362,7 @@ export default function MapApp() {
     };
   }, []);
 
-  // Курсор при выборе точки А/Б
+  // Cursor when picking Point A/B
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -370,7 +370,7 @@ export default function MapApp() {
     if (picking) hoverPopupRef.current?.remove();
   }, [picking]);
 
-  // Фильтрация видимых слоёв качества
+  // Filter visible quality layers
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
@@ -380,7 +380,7 @@ export default function MapApp() {
     }
   }, [visibleTiers]);
 
-  // Прозрачность фоновой дорожной сети, когда построен маршрут
+  // Dim background road network while a route is displayed
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
@@ -392,7 +392,7 @@ export default function MapApp() {
     }
   }, [routeData]);
 
-  // Синхронизация перетаскиваемых маркеров А и Б
+  // Sync draggable A and B markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -400,7 +400,7 @@ export default function MapApp() {
     if (pointA) {
       if (!markerARef.current) {
         const marker = new maplibregl.Marker({
-          element: createPinElement("А", "#16a34a"),
+          element: createPinElement("A", "#16a34a"),
           anchor: "bottom",
           draggable: true,
         })
@@ -423,7 +423,7 @@ export default function MapApp() {
     if (pointB) {
       if (!markerBRef.current) {
         const marker = new maplibregl.Marker({
-          element: createPinElement("Б", "#18181b"),
+          element: createPinElement("B", "#18181b"),
           anchor: "bottom",
           draggable: true,
         })
@@ -444,7 +444,7 @@ export default function MapApp() {
     }
   }, [pointA, pointB]);
 
-  // Построение маршрута
+  // Calculate route
   useEffect(() => {
     const map = mapRef.current;
     if (!pointA || !pointB) {
@@ -474,7 +474,7 @@ export default function MapApp() {
         if (!res.ok || !data || !data.route) {
           throw {
             code: data?.error,
-            message: data?.message ?? "Не удалось построить маршрут",
+            message: data?.message ?? "Failed to calculate route",
             suggestion: data?.suggestion,
           } satisfies RouteErrorState;
         }
@@ -508,7 +508,7 @@ export default function MapApp() {
         if (err && typeof err === "object" && "message" in err) {
           setRouteError(err as RouteErrorState);
         } else {
-          setRouteError({ message: "Ошибка при расчёте маршрута" });
+          setRouteError({ message: "Error calculating route" });
         }
       })
       .finally(() => {
@@ -518,7 +518,7 @@ export default function MapApp() {
     return () => controller.abort();
   }, [pointA, pointB, mode, strict, roadsVersion]);
 
-  // Попап редактирования оценки участка (React Portal внутри MapLibre Popup)
+  // Segment rating popup (React Portal inside MapLibre Popup)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;

@@ -1,6 +1,6 @@
 /**
- * Простой in-memory rate limiter (скользящее окно) для защиты PATCH от спама.
- * Один процесс Next.js на VPS — внешнее хранилище не требуется.
+ * Simple in-memory sliding-window rate limiter to protect PATCH from spam.
+ * Runs in a single Next.js process on the VPS — no external store required.
  */
 const buckets = new Map<string, number[]>();
 let lastSweep = Date.now();

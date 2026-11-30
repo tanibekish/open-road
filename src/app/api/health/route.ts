@@ -16,7 +16,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
-    console.error("[health] БД недоступна:", err instanceof Error ? err.message : err);
+    console.error("[health] Database unavailable:", err instanceof Error ? err.message : err);
     return NextResponse.json(
       { status: "error", db: "disconnected", timestamp: new Date().toISOString() },
       { status: 503 },

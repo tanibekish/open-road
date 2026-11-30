@@ -14,7 +14,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── MapLibre: подсказка при наведении ─────────────────────────── */
+/* ── MapLibre: hover tooltip ──────────────────────────────────── */
 .or-tooltip .maplibregl-popup-content {
   padding: 8px 10px;
   border-radius: 10px;
@@ -46,7 +46,7 @@ body {
   flex: none;
 }
 
-/* ── MapLibre: попап редактирования участка ────────────────────── */
+/* ── MapLibre: segment rating popup ───────────────────────────── */
 .or-popup .maplibregl-popup-content {
   padding: 0;
   border-radius: 16px;
@@ -67,7 +67,7 @@ body {
   color: #18181b;
 }
 
-/* ── Метки А / Б ────────────────────────────────────────────────── */
+/* ── Point A / B pins ─────────────────────────────────────────── */
 .or-pin {
   width: 34px;
   height: 44px;

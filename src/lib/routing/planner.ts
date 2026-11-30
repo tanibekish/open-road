@@ -3,33 +3,33 @@ import { QUALITY_TIERS, type QualityTier } from "../quality";
 import { nearestNode, type RoadGraph } from "./graph";
 import type { RouteComparison, RouteMode, RouteResult, RouteSegmentOut, RouteSummary, SnapInfo, TierBreakdownItem } from "./types";
 
-/** Множители веса ребра: вес = lengthMeters × penalty(tier, mode) */
+/** Edge weight multipliers: weight = lengthMeters × penalty(tier, mode) */
 export const PENALTIES: Record<RouteMode, Record<QualityTier, number>> = {
   shortest: { EXCELLENT: 1, GOOD: 1, POOR: 1, CRITICAL: 1 },
   good_and_above: { EXCELLENT: 1, GOOD: 1.15, POOR: 15, CRITICAL: 50 },
   green_only: { EXCELLENT: 1, GOOD: 8, POOR: 30, CRITICAL: 100 },
 };
 
-/** Категории, которые режим считает «нормальными»; остальные — объезжаемые/запрещённые в strict */
+/** Tiers considered acceptable by a mode; all others are avoided or forbidden in strict mode */
 export const ALLOWED_TIERS: Record<RouteMode, ReadonlySet<QualityTier>> = {
   shortest: new Set(QUALITY_TIERS),
   good_and_above: new Set<QualityTier>(["EXCELLENT", "GOOD"]),
   green_only: new Set<QualityTier>(["EXCELLENT"]),
 };
 
-/** Средняя скорость по городу для оценки времени, км/ч */
+/** Average city speed for travel-time estimation (km/h) */
 const SPEED_KMH: Record<QualityTier, number> = { EXCELLENT: 45, GOOD: 40, POOR: 25, CRITICAL: 15 };
-/** Максимальное расстояние от клика до ближайшего перекрёстка графа */
+/** Maximum snap distance from click coordinates to nearest graph intersection */
 const MAX_SNAP_METERS = 3000;
-/** Участок считается «подъездом», если лежит в пределах этой дистанции от А или Б */
+/** Segments within this distance of A or B are treated as approach roads */
 const APPROACH_METERS = 800;
 
 interface PathResult {
-  edges: number[]; // индексы в adj*
+  edges: number[]; // indices into adj*
   cost: number;
 }
 
-/** Двоичная min-куча на параллельных массивах (без аллокаций объектов на каждый шаг) */
+/** Binary min-heap backed by parallel arrays (avoids per-step object allocations) */
 class MinHeap {
   private keys: number[] = [];
   private vals: number[] = [];
@@ -79,8 +79,8 @@ class MinHeap {
 }
 
 /**
- * A* по ориентированному графу. Эвристика — расстояние по прямой: все множители ≥ 1,
- * а длина сегмента ≥ хорды между его концами, поэтому эвристика допустима и путь оптимален.
+ * A* over the directed graph. Heuristic is straight-line distance: all multipliers ≥ 1,
+ * and segment length ≥ chord length between endpoints, so the heuristic is admissible and optimal.
  */
 function astar(graph: RoadGraph, src: number, dst: number, mode: RouteMode, allowed: ReadonlySet<QualityTier> | null): PathResult | null {
   const n = graph.nodeIds.length;
@@ -121,7 +121,7 @@ function astar(graph: RoadGraph, src: number, dst: number, mode: RouteMode, allo
   while (cur !== src) {
     const k = prevEdge[cur];
     edges.push(k);
-    // источник ребра k: узел, в чьём диапазоне adjStart лежит k
+    // source node of edge k
     cur = edgeSource(graph, k);
   }
   edges.reverse();
@@ -208,11 +208,11 @@ function fallbackInfo(stats: PathStats, mode: RouteMode): { meters: number; note
   }
   if (fallback < 1) return { meters: 0, note: null };
   const m = Math.round(fallback);
-  const what = mode === "green_only" ? "не-зелёным" : "плохим (красным/чёрным)";
+  const what = mode === "green_only" ? "non-green" : "poor (red/black)";
   const note =
     nearEnds >= fallback * 0.6
-      ? `Пришлось проехать ${m} м по ${what} участкам на подъезде к точке А/Б — объезда нет.`
-      : `Маршрут включает ${m} м по ${what} участкам: полностью объехать их не удалось.`;
+      ? `Had to traverse ${m} m on ${what} segments approaching Point A/B — no detour available.`
+      : `Route includes ${m} m on ${what} segments: a full detour could not be found.`;
   return { meters: m, note };
 }
 
@@ -230,14 +230,14 @@ export function planRoute(graph: RoadGraph, req: PlanRequest): RouteResult {
       ok: false,
       status: 503,
       code: "NO_GRAPH",
-      message: "Граф дорог пуст. Загрузите дороги Уральска: docker compose exec app npm run seed",
+      message: "Road graph is empty. Seed Uralsk roads with: docker compose exec app npm run seed",
     };
   }
 
   const strict = Boolean(req.strict) && req.mode !== "shortest";
   const allowed = strict ? ALLOWED_TIERS[req.mode] : null;
 
-  // В strict-режиме привязываемся только к узлам, у которых есть разрешённые рёбра
+  // In strict mode, only snap to nodes that have at least one allowed edge
   let accept: ((v: number) => boolean) | undefined;
   if (allowed) {
     const ok = new Uint8Array(graph.nodeIds.length);
@@ -253,18 +253,18 @@ export function planRoute(graph: RoadGraph, req: PlanRequest): RouteResult {
   const a = nearestNode(graph, req.start, accept);
   const b = nearestNode(graph, req.end, accept);
   if (!a || !b) {
-    return { ok: false, status: 404, code: "NO_ROUTE", message: "Не удалось найти дороги рядом с выбранными точками." };
+    return { ok: false, status: 404, code: "NO_ROUTE", message: "Could not find roads near the selected points." };
   }
   if (a.distanceMeters > MAX_SNAP_METERS || b.distanceMeters > MAX_SNAP_METERS) {
     return {
       ok: false,
       status: 422,
       code: "TOO_FAR",
-      message: "Точка слишком далеко от дорог Уральска (более 3 км). Выберите точку в пределах города.",
+      message: "Selected point is too far from Uralsk roads (over 3 km). Please pick a point within the city.",
     };
   }
   if (a.index === b.index) {
-    return { ok: false, status: 422, code: "SAME_POINT", message: "Точки А и Б привязались к одному перекрёстку — выберите точки подальше друг от друга." };
+    return { ok: false, status: 422, code: "SAME_POINT", message: "Points A and B snapped to the same intersection — pick points further apart." };
   }
 
   const path = astar(graph, a.index, b.index, req.mode, allowed);
@@ -276,12 +276,12 @@ export function planRoute(graph: RoadGraph, req: PlanRequest): RouteResult {
         code: "NO_STRICT_ROUTE",
         message:
           req.mode === "green_only"
-            ? "Строгий маршрут только по зелёным дорогам не найден: между точками нет связной сети отличных дорог."
-            : "Строгий маршрут без красных и чёрных дорог не найден: объезда нет.",
-        suggestion: "Попробуйте мягкий объезд (strict: false) — он задействует плохие участки только там, где без них никак.",
+            ? "No strict route using only green roads was found: there is no connected network of excellent roads between these points."
+            : "No strict route avoiding red and black roads was found: no detour is available.",
+        suggestion: "Try flexible detour mode (strict: false) — it uses poor segments only where unavoidable.",
       };
     }
-    return { ok: false, status: 404, code: "NO_ROUTE", message: "Маршрут между точками не найден (с учётом односторонних улиц)." };
+    return { ok: false, status: 404, code: "NO_ROUTE", message: "No route found between the selected points (considering one-way streets)." };
   }
 
   const stats = describePath(graph, path);

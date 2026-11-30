@@ -2,8 +2,8 @@ import { haversineMeters, type LngLat } from "../geo";
 import type { NodeRecord, SegmentRecord } from "./types";
 
 /**
- * Компактный ориентированный граф дорог в памяти процесса (CSR-списки смежности на typed arrays).
- * Для Уральска это ~3–5 тыс. узлов и ~5–8 тыс. рёбер — единицы мегабайт RAM.
+ * Compact directed road graph in process memory (CSR adjacency lists backed by typed arrays).
+ * For Uralsk this is ~3–5k nodes and ~5–8k edges — only a few megabytes of RAM.
  */
 export interface GraphSegment extends SegmentRecord {
   from: number;
@@ -15,13 +15,13 @@ export interface RoadGraph {
   lng: Float64Array;
   lat: Float64Array;
   segments: GraphSegment[];
-  /** CSR: рёбра узла v — индексы [adjStart[v], adjStart[v+1]) */
+  /** CSR: outgoing edges of node v are at indices [adjStart[v], adjStart[v+1]) */
   adjStart: Int32Array;
   adjTo: Int32Array;
   adjSeg: Int32Array;
-  /** 1 — ребро проходится против направления геометрии сегмента */
+  /** 1 if the edge is traversed in reverse relative to segment geometry */
   adjReverse: Uint8Array;
-  /** 1 — узел в крупнейшей сильно связной компоненте (из него можно доехать куда угодно и обратно) */
+  /** 1 if the node belongs to the largest strongly connected component (reachable everywhere and back) */
   mainComponent: Uint8Array;
   segmentIndex: Map<string, number>;
   builtAt: number;
@@ -54,7 +54,7 @@ export function buildRoadGraph(nodes: NodeRecord[], segments: SegmentRecord[], f
   const n = nodeIds.length;
   const degree = new Int32Array(n + 1);
   for (const s of graphSegments) {
-    if (s.from === s.to) continue; // петли бесполезны для маршрутизации
+    if (s.from === s.to) continue; // self-loops are useless for routing
     degree[s.from]++;
     if (!s.oneway) degree[s.to]++;
   }
@@ -97,7 +97,7 @@ export function buildRoadGraph(nodes: NodeRecord[], segments: SegmentRecord[], f
   };
 }
 
-/** Итеративный алгоритм Тарьяна; возвращает маску крупнейшей сильно связной компоненты. */
+/** Iterative Tarjan's algorithm; returns a mask for the largest strongly connected component. */
 function largestStronglyConnected(n: number, adjStart: Int32Array, adjTo: Int32Array): Uint8Array {
   const index = new Int32Array(n).fill(-1);
   const low = new Int32Array(n);
@@ -159,7 +159,7 @@ function largestStronglyConnected(n: number, adjStart: Int32Array, adjTo: Int32A
   return mask;
 }
 
-/** Ближайший узел графа (линейный проход — для нескольких тысяч узлов это доли миллисекунды). */
+/** Nearest graph node (linear scan — fractions of a millisecond for a few thousand nodes). */
 export function nearestNode(graph: RoadGraph, point: LngLat, accept?: (v: number) => boolean): { index: number; distanceMeters: number } | null {
   const [lng, lat] = point;
   const kx = Math.cos((lat * Math.PI) / 180);

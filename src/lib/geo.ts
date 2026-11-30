@@ -1,9 +1,9 @@
-/** Геодезические утилиты (без PostGIS — всё считается в приложении). */
+/** Geodesic utilities (no PostGIS — computed in application code). */
 
 const EARTH_RADIUS_M = 6_371_008.8;
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
-/** Расстояние по большому кругу в метрах. Аргументы: lng/lat в градусах. */
+/** Great-circle distance in meters. Arguments: lng/lat in degrees. */
 export function haversineMeters(lng1: number, lat1: number, lng2: number, lat2: number): number {
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);

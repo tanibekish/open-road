@@ -34,5 +34,5 @@ if (existsSync(tsxBin)) {
   process.exit(res.status ?? 1);
 }
 
-console.error("Не найден ни dist/seed.cjs, ни tsx для запуска prisma/seed.ts.");
+console.error("Neither dist/seed.cjs nor tsx was found to run prisma/seed.ts.");
 process.exit(1);
